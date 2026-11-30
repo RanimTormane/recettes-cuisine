@@ -6,29 +6,42 @@
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <h1 class="h3 m-0">Ingrédients</h1>
-        <a href="{{ path('app_ingredient_new') }}" class="btn btn-brand"><i class="bi bi-plus-lg me-2"></i>Ajouter un ingrédient</a>
+        <a href="{{ path('app_ingredient_add') }}" class="btn btn-brand"><i class="bi bi-plus-lg me-2"></i>Ajouter un ingrédient</a>
     </div>
 
     <div class="card">
-        <table class="table table-hover align-middle mb-0">
-            <thead>
-                <tr><th style="width: 80px">#</th><th>Nom</th><th class="text-end">Actions</th></tr>
-            </thead>
-            <tbody>
-                {% for ingredient in ingredients %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
                     <tr>
-                        <td>{{ ingredient.id }}</td>
-                        <td>{{ ingredient.name }}</td>
-                        <td class="text-end">
-                            <a href="{{ path('app_ingredient_edit', {id: ingredient.id}) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Modifier</a>
-                            {% include '_crud/_delete.html.twig' with {route: 'app_ingredient_delete', id: ingredient.id} %}
-                        </td>
+                        <th style="width: 70px">#</th>
+                        <th>Libellé</th>
+                        <th class="text-end">Quantité</th>
+                        <th class="text-end">Coût</th>
+                        <th>Menu</th>
+                        <th class="text-end">Actions</th>
                     </tr>
-                {% else %}
-                    <tr><td colspan="3" class="text-center text-muted py-4">Aucun ingrédient pour le moment.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {% for ingredient in ingredients %}
+                        <tr>
+                            <td>{{ ingredient.id }}</td>
+                            <td><a class="text-reset fw-semibold" href="{{ path('app_ingredient_show', {id: ingredient.id}) }}">{{ ingredient.libelle }}</a></td>
+                            <td class="text-end">{{ ingredient.quantite }}</td>
+                            <td class="text-end">{{ ingredient.cout|number_format(2, ',', ' ') }}</td>
+                            <td><a href="{{ path('app_menu_show', {id: ingredient.menu.id}) }}">{{ ingredient.menu.titre }}</a></td>
+                            <td class="text-end text-nowrap">
+                                <a href="{{ path('app_ingredient_show', {id: ingredient.id}) }}" class="btn btn-sm btn-outline-secondary">Voir</a>
+                                <a href="{{ path('app_ingredient_edit', {id: ingredient.id}) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Modifier</a>
+                                {% include '_crud/_delete.html.twig' with {route: 'app_ingredient_delete', id: ingredient.id} %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">Aucun ingrédient pour le moment.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endblock %}

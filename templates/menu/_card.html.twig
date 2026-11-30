@@ -1,0 +1,28 @@
+{# Carte d'un menu. Variables : menu, actions (true = afficher Modifier / Supprimer) #}
+<article class="recipe-card h-100">
+    <div class="recipe-thumb">
+        {% if menu.image %}
+            <img src="{{ menu.image }}" alt="{{ menu.titre }}" loading="lazy">
+        {% else %}
+            <i class="bi bi-egg-fried"></i>
+        {% endif %}
+    </div>
+    <div class="p-3">
+        <span class="badge badge-cat">{{ menu.type }}</span>
+        <h2 class="h5 mt-2">
+            <a class="text-reset text-decoration-none" href="{{ path('app_menu_show', {id: menu.id}) }}">{{ menu.titre }}</a>
+        </h2>
+        <p class="text-muted mb-3">
+            <i class="bi bi-fire me-1"></i>{{ menu.nbrCalories }} kcal
+            <span class="mx-2">·</span>
+            <i class="bi bi-tag me-1"></i>{{ menu.price|number_format(2, ',', ' ') }}
+        </p>
+        {% if actions|default(false) %}
+            <div class="d-flex gap-2">
+                <a href="{{ path('app_menu_show', {id: menu.id}) }}" class="btn btn-sm btn-outline-secondary">Voir</a>
+                <a href="{{ path('app_menu_edit', {id: menu.id}) }}" class="btn btn-sm btn-outline-secondary">Modifier</a>
+                {% include '_crud/_delete.html.twig' with {route: 'app_menu_delete', id: menu.id} %}
+            </div>
+        {% endif %}
+    </div>
+</article>
