@@ -1,0 +1,26 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mon espace{% endblock %}
+
+{% block body %}
+<div class="container py-4">
+    <h1 class="h3 mb-4"><i class="bi bi-person-circle me-2"></i>Mon espace</h1>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <p class="mb-1"><strong>Email :</strong> {{ user.email }}</p>
+            <p class="mb-0">
+                <strong>Rôle :</strong>
+                {% if is_granted('ROLE_ADMIN') %}
+                    <span class="badge text-bg-danger">Admin</span>
+                {% else %}
+                    <span class="badge text-bg-secondary">User</span>
+                {% endif %}
+            </p>
+        </div>
+    </div>
+
+    
+    
+</div>
+{% endblock %}

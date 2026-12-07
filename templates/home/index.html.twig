@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 
 {% block title %}Accueil{% endblock %}
-
+{#Tout ce qui est entre ces deux lignes remplace le bloc body de base.html.twig. C'est le contenu propre à cette page.#}
 {% block body %}
 
     {# ===== Bandeau de recherche (recherche par nom et par catégorie) ===== #}
@@ -11,22 +11,33 @@
 
                 {# Colonne de gauche : texte + recherche #}
                 <div class="col-lg-7">
+                    
                     <h1 class="mb-3">Qu’est-ce qu’on cuisine aujourd’hui ?</h1>
-                    <p class="lead mb-4">Cherchez une recette par son nom ou par sa catégorie.</p>
+                    <p class="lead mb-4">Choisissez un type de menu : entrée, plat, dessert ou boisson.</p>
+                    {# Formulaire de recherche #}
+                    {# action="{{ path('app_menu_index') }}" : le formulaire est envoyé à la liste des menus (/menu/). path() fabrique l'adresse à partir du nom de la route.
+                      method="get" : le choix est envoyé dans l'adresse. Si on choisit « Plat », le navigateur ouvre /menu/?type=Plat. C'est ensuite MenuController::index() qui lit ce type et fait findBy(['type' => $type]). #}
+                 <form class="hero-search" method="get" action="{{ path('app_menu_index') }}">
 
-                    {# Étape 8 : remplacer action="#" par {{ path('app_recipe_index') }} #}
-                    <form class="hero-search" method="get" action="#">
-                        <label class="visually-hidden" for="q">Nom de la recette</label>
-                        <input id="q" name="q" type="search" class="form-control" placeholder="Nom de la recette">
+    <label class="visually-hidden" for="category">
+        Category
+    </label>
 
-                        <label class="visually-hidden" for="category">Catégorie</label>
-                        <select id="category" name="category" class="form-select">
-                            <option value="">Toutes les catégories</option>
-                            {# Étape 8 : boucle {% for category in categories %} #}
-                        </select>
+    <select id="category" name="category" class="form-select">
+        <option value="">Toutes les catégories</option>
+            {% for c in categories %}
+                <option value="{{ c.id }}">
+                {{ c.nom }}
+                </option>
+            {% endfor %}
+    </select>
 
-                        <button class="btn btn-brand px-4" type="submit"><i class="bi bi-search me-2"></i>Rechercher</button>
-                    </form>
+    <button class="btn btn-brand px-4" type="submit">
+        <i class="bi bi-search me-2"></i>
+        Rechercher
+    </button>
+
+</form>
                 </div>
 
                 {# Colonne de droite : image qui tourne #}
@@ -38,53 +49,47 @@
         </div>
     </section>
 
-    {# ===== Accès aux trois gestions ===== #}
+    {# ===== Accès aux deux modules ===== #}
     <section class="container py-5">
         <div class="row g-4">
-            <div class="col-md-4">
-                <a class="entry-link" href="#">
+            <div class="col-md-6">
+                <a class="entry-link" href="{{ path('app_menu_index') }}">
                     <i class="bi bi-journal-text"></i>
-                    <h2 class="h5">Recettes</h2>
-                    <p class="mb-0">Ajouter, consulter, modifier et supprimer vos recettes.</p>
+                    <h2 class="h5">Menus</h2>
+                    <p class="mb-0">Ajouter, consulter, modifier et supprimer vos menus.</p>
                 </a>
             </div>
-            <div class="col-md-4">
-                <a class="entry-link" href="#">
-                    <i class="bi bi-tags"></i>
-                    <h2 class="h5">Catégories</h2>
-                    <p class="mb-0">Entrées, plats, desserts : classez vos recettes.</p>
-                </a>
-            </div>
-            <div class="col-md-4">
-                <a class="entry-link" href="#">
+            <div class="col-md-6">
+                <a class="entry-link" href="{{ path('app_ingredient_index') }}">
                     <i class="bi bi-basket"></i>
                     <h2 class="h5">Ingrédients</h2>
-                    <p class="mb-0">Gérez la liste des ingrédients utilisés.</p>
+                    <p class="mb-0">Gérez les ingrédients de chaque menu.</p>
+                </a>
+            </div>
+            <div class="col-md-6">
+                <a class="entry-link" href="{{ path('app_category_index') }}">
+                    <i class="bi bi-list"></i>
+                    <h2 class="h5">Catégories</h2>
+                    <p class="mb-0">Gérez les catégories de vos menus.</p>
                 </a>
             </div>
         </div>
     </section>
 
-    {# ===== Dernières recettes (la variable "recipes" sera envoyée par HomeController à l’étape 3) ===== #}
+    {# ===== Derniers menus (variable "menus" envoyée par HomeController) ===== #}
     <section class="container pb-4">
-        <h2 class="h3 mb-4">Dernières recettes</h2>
+        <h2 class="h3 mb-4">Derniers menus</h2>
+
         <div class="row g-4">
-            {% for recipe in recipes|default([]) %}
+            {% for menu in menus %}
                 <div class="col-md-6 col-lg-4">
-                    <article class="recipe-card h-100">
-                        <div class="recipe-thumb"><i class="bi bi-egg-fried"></i></div>
-                        <div class="p-3">
-                            <span class="badge badge-cat">{{ recipe.category.name ?? 'Sans catégorie' }}</span>
-                            <h3 class="h5 mt-2">{{ recipe.name }}</h3>
-                            <p class="text-muted mb-0">{{ recipe.description|default('')|slice(0, 90) }}…</p>
-                        </div>
-                    </article>
+                    {% include 'menu/_card.html.twig' with {menu: menu} %}
                 </div>
             {% else %}
                 <div class="col-12">
                     <div class="empty-state">
                         <i class="bi bi-egg"></i>
-                        <p class="mb-0">Aucune recette pour le moment. Ajoutez la première pour la voir ici.</p>
+                        <p class="mb-0">Aucun menu pour le moment. Ajoutez le premier pour le voir ici.</p>
                     </div>
                 </div>
             {% endfor %}

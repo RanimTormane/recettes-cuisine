@@ -37,14 +37,30 @@
                 </button>
                 <div class="collapse navbar-collapse" id="mainMenu">
                     <ul class="navbar-nav ms-auto">
-                        <li class="nav-item"><a class="nav-link {{ app.current_route == 'app_home' ? 'active' }}" href="{{ path('app_home') }}">Accueil</a></li>
-                        {# À activer quand les CRUD existent : remplacer href="#" par {{ path('app_recipe_index') }}, app_category_index, app_ingredient_index #}
-                        <li class="nav-item"><a class="nav-link" href="{{ path('app_recipe_index') }}">Recettes</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{{ path('app_category_index') }}">Catégories</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{{ path('app_ingredient_index') }}">Ingrédients</a></li>
-                    </ul>
-                    {# Plus tard : {{ path('app_recipe_new') }} #}
-                    <a class="btn btn-brand nav-cta" href="#"><i class="bi bi-plus-lg me-2"></i>Ajouter une recette</a>
+    {# Visible par TOUT LE MONDE (visiteur, user, admin) : pas de "if" autour #}
+    <li class="nav-item"><a class="nav-link {{ app.current_route == 'app_home' ? 'active' }}" href="{{ path('app_home') }}">Accueil</a></li>
+    <li class="nav-item"><a class="nav-link {{ app.current_route starts with 'app_menu' ? 'active' }}" href="{{ path('app_menu_index') }}">Menus</a></li>
+    <li class="nav-item"><a class="nav-link {{ app.current_route starts with 'app_ingredient' ? 'active' }}" href="{{ path('app_ingredient_index') }}">Ingrédients</a></li>
+    <li class="nav-item"><a class="nav-link {{ app.current_route starts with 'app_category' ? 'active' }}" href="{{ path('app_category_index') }}">Catégories</a></li>
+
+    {# Visible UNIQUEMENT par l'admin : seulement le lien en plus #}
+    {% if is_granted('ROLE_ADMIN') %}
+        <li class="nav-item"><a class="nav-link {{ app.current_route starts with 'admin_' ? 'active' }}" href="{{ path('admin_users') }}"><i class="bi bi-people me-1"></i>Utilisateurs</a></li>
+    {% endif %}
+</ul>
+                    {# app.user = l'utilisateur connecté (null si personne n'est connecté) #}
+                    {% if app.user %}
+                 
+                        {# Cliquer sur son email ouvre son espace personnel (/user) #}
+                        <a class="nav-link d-inline-block small ms-lg-3 {{ app.current_route == 'app_user_space' ? 'active' }}"
+   href="{{ path('app_user_space') }}" title="Mon espace">
+    <i class="bi bi-person-circle me-1"></i>{{ app.user.email }}
+</a>
+                        <a class="nav-link d-inline-block ms-lg-2" href="{{ path('app_logout') }}"><i class="bi bi-box-arrow-right me-1"></i>Déconnexion</a>
+                    {% else %}
+                        <a class="nav-link d-inline-block ms-lg-3" href="{{ path('app_register') }}">Créer un compte</a>
+                        <a class="btn btn-brand nav-cta" href="{{ path('app_login') }}"><i class="bi bi-box-arrow-in-right me-2"></i>Connexion</a>
+                    {% endif %}
                 </div>
             </div>
         </nav>
@@ -76,15 +92,15 @@
             <div class="row g-4">
                 <div class="col-lg-5">
                     <h5 class="text-white mb-3"><i class="bi bi-egg-fried me-2"></i>{{ app_name }}</h5>
-                    <p class="mb-0">Un carnet pour ajouter, classer et retrouver vos recettes, avec leurs ingrédients et leurs étapes.</p>
+                    <p class="mb-0">Un carnet pour ajouter, classer et retrouver vos menus, avec leurs ingrédients, calories et prix.</p>
                 </div>
                 <div class="col-6 col-lg-3 offset-lg-1">
                     <h5 class="text-white mb-3">Naviguer</h5>
                     <ul class="list-unstyled mb-0">
                         <li><a href="{{ path('app_home') }}">Accueil</a></li>
-                        <li><a href="#">Recettes</a></li>
-                        <li><a href="#">Catégories</a></li>
-                        <li><a href="#">Ingrédients</a></li>
+                        <li><a href="{{ path('app_menu_index') }}">Menus</a></li>
+                        <li><a href="{{ path('app_ingredient_index') }}">Ingrédients</a></li>
+                        <li><a href="{{ path('app_category_index') }}">Catégories</a></li>
                     </ul>
                 </div>
                 <div class="col-6 col-lg-3">

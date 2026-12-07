@@ -16,17 +16,20 @@ class Category
     private ?int $id = null;
 
     #[ORM\Column(length: 255)]
-    private ?string $name = null;
+    private ?string $nom = null;
+
+    #[ORM\Column(length: 255)]
+    private ?string $description = null;
 
     /**
-     * @var Collection<int, Recipe>
+     * @var Collection<int, Menu>
      */
-    #[ORM\OneToMany(targetEntity: Recipe::class, mappedBy: 'category')]
-    private Collection $recipes;
+    #[ORM\OneToMany(targetEntity: Menu::class, mappedBy: 'category')]
+    private Collection $menus;
 
     public function __construct()
     {
-        $this->recipes = new ArrayCollection();
+        $this->menus = new ArrayCollection();
     }
 
     public function getId(): ?int
@@ -34,42 +37,54 @@ class Category
         return $this->id;
     }
 
-    public function getName(): ?string
+    public function getNom(): ?string
     {
-        return $this->name;
+        return $this->nom;
     }
 
-    public function setName(string $name): static
+    public function setNom(string $nom): static
     {
-        $this->name = $name;
+        $this->nom = $nom;
+
+        return $this;
+    }
+
+    public function getDescription(): ?string
+    {
+        return $this->description;
+    }
+
+    public function setDescription(string $description): static
+    {
+        $this->description = $description;
 
         return $this;
     }
 
     /**
-     * @return Collection<int, Recipe>
+     * @return Collection<int, Menu>
      */
-    public function getRecipes(): Collection
+    public function getMenus(): Collection
     {
-        return $this->recipes;
+        return $this->menus;
     }
 
-    public function addRecipe(Recipe $recipe): static
+    public function addMenu(Menu $menu): static
     {
-        if (!$this->recipes->contains($recipe)) {
-            $this->recipes->add($recipe);
-            $recipe->setCategory($this);
+        if (!$this->menus->contains($menu)) {
+            $this->menus->add($menu);
+            $menu->setCategory($this);
         }
 
         return $this;
     }
 
-    public function removeRecipe(Recipe $recipe): static
+    public function removeMenu(Menu $menu): static
     {
-        if ($this->recipes->removeElement($recipe)) {
+        if ($this->menus->removeElement($menu)) {
             // set the owning side to null (unless already changed)
-            if ($recipe->getCategory() === $this) {
-                $recipe->setCategory(null);
+            if ($menu->getCategory() === $this) {
+                $menu->setCategory(null);
             }
         }
 

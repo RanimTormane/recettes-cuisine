@@ -2,121 +2,142 @@
 
 namespace App\Controller;
 
-
 use App\Entity\Ingredient;
-use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
+use App\Entity\Menu;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\Form\Extension\Core\Type\TextareaType;
+use Symfony\Component\Form\Extension\Core\Type\IntegerType;
+use Symfony\Component\Form\Extension\Core\Type\NumberType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
-use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Validator\Constraints\NotBlank;
-use Symfony\Component\Validator\Constraints\NotNull;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-class IngredientController extends AbstractController
+// Projet 5 : actions demandées pour Ingrédient → Ajouter (add), show
+final class IngredientController extends AbstractController
 {
-    // Quelle entité correspond à quel "kind"
-    private const ENTITIES = [
-      
-        'ingredient' => Ingredient::class,
-    ];
+    //entity manager :manupulation des donneer insert update delete select
+    //ou bien tu a  besoin just pour selectionner les donneer select on utilise la repository
 
-    // Symfony fournit l'EntityManager : c'est lui qui écrit dans la base
-    public function __construct(private EntityManagerInterface $em)
-    {
-    }
-
-   
-    // ===== ingrédients (même logique, seul "kind" change) =====
-
-   
-
+    // /ingredient => liste de tous les ingrédients
     #[Route('/ingredient/', name: 'app_ingredient_index')]
-    public function ingredientIndex(): Response
+    public function index(EntityManagerInterface $em): Response
     {
+        $listIngredients = $em->getRepository(Ingredient::class)->findAll();
+
         return $this->render('ingredient/index.html.twig', [
-            'ingredients' => $this->em->getRepository(Ingredient::class)->findBy([], ['name' => 'ASC']),
+            'ingredients' => $listIngredients,
         ]);
     }
 
-    #[Route('/ingredient/new', name: 'app_ingredient_new', defaults: ['kind' => 'ingredient'])]
-    public function simpleNew(Request $request, string $kind): Response
+    // Ajouter un ingrédient
+    // (depuis la page d'un menu, l'adresse est /ingredient/add?menu=3 : le menu 3 est déjà choisi)
+    #[IsGranted('ROLE_USER')]   // il faut être connecté
+    #[Route('/ingredient/add', name: 'app_ingredient_add')]
+    public function add(Request $request, EntityManagerInterface $em): Response
     {
-        $class = self::ENTITIES[$kind];
-        $item = new $class();   // new Category() ou new Ingredient()
+        $ingredient = new Ingredient();
 
-        return $this->submit($request, $this->nameForm($item), $item, $kind.'/new.html.twig', 'app_'.$kind.'_index');
-    }
-
-    #[Route('/ingredient/{id}/edit', name: 'app_ingredient_edit', requirements: ['id' => '\d+'], defaults: ['kind' => 'ingredient'])]
-    public function simpleEdit(Request $request, string $kind, int $id): Response
-    {
-        $item = $this->find(self::ENTITIES[$kind], $id);
-
-        return $this->submit($request, $this->nameForm($item), $item, $kind.'/edit.html.twig', 'app_'.$kind.'_index');
-    }
-
-    // ===== Suppression (les trois entités) =====
-
-    #[Route('/ingredient/{id}/delete', name: 'app_ingredient_delete', requirements: ['id' => '\d+'], methods: ['POST'], defaults: ['kind' => 'ingredient'])]
-    public function delete(Request $request, string $kind, int $id): Response
-    {
-        $item = $this->find(self::ENTITIES[$kind], $id);
-
-        if ($this->isCsrfTokenValid('delete'.$id, (string) $request->request->get('_token'))) {
-            try {
-                $this->em->remove($item);
-                $this->em->flush();
-                $this->addFlash('success', 'Suppression effectuée.');
-            } catch (ForeignKeyConstraintViolationException) {
-                // Une catégorie ou un ingrédient encore utilisé par une recette
-                $this->addFlash('danger', 'Suppression impossible : cet élément est utilisé par des recettes.');
-            }
+        $idMenu = $request->query->get('menu');
+        if ($idMenu) {
+            $ingredient->setMenu($em->getRepository(Menu::class)->find($idMenu));
         }
 
-        return $this->redirectToRoute('app_'.$kind.'_index');
-    }
-
-    // ===== Outils =====
-
-    // Cherche une ligne par son id, sinon erreur 404
-    private function find(string $class, int $id): object
-    {
-        return $this->em->find($class, $id) ?? throw $this->createNotFoundException();
-    }
-
-    // Règles communes : champ obligatoire (et texte vide plutôt que null)
-    private function rules(): array
-    {
-        return ['empty_data' => '', 'constraints' => [new NotBlank(message: 'Ce champ est obligatoire.')]];
-    }
-
-    // Formulaire à un champ (Category et Ingredient)
-    private function nameForm(object $entity): FormInterface
-    {
-        return $this->createFormBuilder($entity)
-            ->add('name', TextType::class, array_merge(['label' => 'Nom'], $this->rules()))
+        // création du formulaire
+        $form = $this->createFormBuilder($ingredient)
+            ->add('libelle', TextType::class, ['label' => 'Libellé :'])
+            ->add('quantite', IntegerType::class, ['label' => 'Quantité :'])
+            ->add('cout', NumberType::class, ['label' => 'Coût :', 'input' => 'string', 'scale' => 2])
+            ->add('menu', EntityType::class, [
+                'class' => Menu::class,
+                'choice_label' => 'titre',
+                'label' => 'Menu :',
+            ])
             ->getForm();
-    }
 
-   
-    // Traite le formulaire : si valide, INSERT (ou UPDATE) dans la base, puis redirection
-    private function submit(Request $request, FormInterface $form, object $entity, string $template, string $redirect, array $params = []): Response
-    {
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $this->em->persist($entity);   // "suis cet objet" (sans effet s'il vient déjà de la base)
-            $this->em->flush();            // exécute vraiment le INSERT / UPDATE SQL
-            $this->addFlash('success', 'Enregistrement effectué.');
+            $em->persist($ingredient);
+            $em->flush();   // save to database
+            $this->addFlash('success', 'Ingrédient ajouté avec succès !');
 
-            return $this->redirectToRoute($redirect);
+            return $this->redirectToRoute('app_ingredient_show', ['id' => $ingredient->getId()]);
         }
 
-        return $this->render($template, ['form' => $form] + $params);
+        return $this->render('ingredient/new.html.twig', [
+            'form' => $form->createView(),
+        ]);
+    }
+
+    // /ingredient/5 => détail de l'ingrédient numéro 5
+    #[Route('/ingredient/{id}', name: 'app_ingredient_show', requirements: ['id' => '\d+'])]
+    public function show(int $id, EntityManagerInterface $em): Response
+    {
+        $ingredient = $em->getRepository(Ingredient::class)->find($id);
+
+        if (!$ingredient) {
+            throw $this->createNotFoundException('Ingrédient introuvable !');
+        }
+
+        return $this->render('ingredient/show.html.twig', [
+            'ingredient' => $ingredient,
+        ]);
+    }
+
+    // Modifier un ingrédient
+    #[IsGranted('ROLE_USER')]   // il faut être connecté
+    #[Route('/ingredient/{id}/edit', name: 'app_ingredient_edit', requirements: ['id' => '\d+'])]
+    public function edit(int $id, Request $request, EntityManagerInterface $em): Response
+    {
+        $ingredient = $em->getRepository(Ingredient::class)->find($id);
+
+        if (!$ingredient) {
+            throw $this->createNotFoundException('Ingrédient introuvable !');
+        }
+
+        $form = $this->createFormBuilder($ingredient)
+            ->add('libelle', TextType::class, ['label' => 'Libellé :'])
+            ->add('quantite', IntegerType::class, ['label' => 'Quantité :'])
+            ->add('cout', NumberType::class, ['label' => 'Coût :', 'input' => 'string', 'scale' => 2])
+            ->add('menu', EntityType::class, [
+                'class' => Menu::class,
+                'choice_label' => 'titre',
+                'label' => 'Menu :',
+            ])
+            ->getForm();
+
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            // pas besoin de persist() : l'ingrédient vient déjà de la base
+            $em->flush();
+            $this->addFlash('success', 'Ingrédient modifié avec succès !');
+
+            return $this->redirectToRoute('app_ingredient_show', ['id' => $ingredient->getId()]);
+        }
+
+        return $this->render('ingredient/edit.html.twig', [
+            'form' => $form->createView(),
+        ]);
+    }
+
+    // Supprimer un ingrédient
+    #[IsGranted('ROLE_USER')]   // il faut être connecté
+    #[Route('/ingredient/{id}/delete', name: 'app_ingredient_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function delete(int $id, Request $request, EntityManagerInterface $em): Response
+    {
+        $ingredient = $em->getRepository(Ingredient::class)->find($id);
+
+        // jeton de sécurité envoyé par le bouton "Supprimer"
+        if ($ingredient && $this->isCsrfTokenValid('delete'.$id, $request->request->get('_token'))) {
+            $em->remove($ingredient);
+            $em->flush();
+            $this->addFlash('success', 'Ingrédient supprimé avec succès !');
+        }
+
+        return $this->redirectToRoute('app_ingredient_index');
     }
 }

@@ -3,10 +3,10 @@
 namespace App\Entity;
 
 use App\Repository\IngredientRepository;
-use Doctrine\Common\Collections\ArrayCollection;
-use Doctrine\Common\Collections\Collection;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
+// Projet 5 : Ingrédient (id, libelle, quantite, cout) — appartient à un Menu
 #[ORM\Entity(repositoryClass: IngredientRepository::class)]
 class Ingredient
 {
@@ -16,65 +16,75 @@ class Ingredient
     private ?int $id = null;
 
     #[ORM\Column(length: 255)]
-    private ?string $name = null;
+    private ?string $libelle = null;
 
-    /**
-     * @var Collection<int, Recipe>
-     */
-    #[ORM\ManyToMany(targetEntity: Recipe::class, mappedBy: 'ingredients')]
-    private Collection $recipes;
+    #[ORM\Column]
+    private ?int $quantite = null;
 
-    public function __construct()
-    {
-        $this->recipes = new ArrayCollection();
-    }
+    // Un decimal est manipulé comme une chaîne en PHP (pas d'arrondi flottant)
+    #[ORM\Column(type: Types::DECIMAL, precision: 10, scale: 2)]
+    private ?string $cout = null;
+
+    // Côté "plusieurs" de la relation : chaque ingrédient appartient à un Menu
+    #[ORM\ManyToOne(inversedBy: 'ingredients')]
+    #[ORM\JoinColumn(nullable: false)]
+    private ?Menu $menu = null;
 
     public function getId(): ?int
     {
         return $this->id;
     }
 
-    public function getName(): ?string
+    public function getLibelle(): ?string
     {
-        return $this->name;
+        return $this->libelle;
     }
 
-    public function setName(string $name): static
+    public function setLibelle(string $libelle): static
     {
-        $this->name = $name;
+        $this->libelle = $libelle;
 
         return $this;
     }
 
-    /**
-     * @return Collection<int, Recipe>
-     */
-    public function getRecipes(): Collection
+    public function getQuantite(): ?int
     {
-        return $this->recipes;
+        return $this->quantite;
     }
 
-    public function addRecipe(Recipe $recipe): static
+    public function setQuantite(int $quantite): static
     {
-        if (!$this->recipes->contains($recipe)) {
-            $this->recipes->add($recipe);
-            $recipe->addIngredient($this);
-        }
+        $this->quantite = $quantite;
 
         return $this;
     }
 
-    public function removeRecipe(Recipe $recipe): static
+    public function getCout(): ?string
     {
-        if ($this->recipes->removeElement($recipe)) {
-            $recipe->removeIngredient($this);
-        }
+        return $this->cout;
+    }
+
+    public function setCout(string $cout): static
+    {
+        $this->cout = $cout;
+
+        return $this;
+    }
+
+    public function getMenu(): ?Menu
+    {
+        return $this->menu;
+    }
+
+    public function setMenu(?Menu $menu): static
+    {
+        $this->menu = $menu;
 
         return $this;
     }
 
     public function __toString(): string
     {
-        return $this->name ?? '';
+        return $this->libelle ?? '';
     }
 }

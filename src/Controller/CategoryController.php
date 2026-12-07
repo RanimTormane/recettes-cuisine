@@ -1,124 +1,116 @@
 <?php
 
 namespace App\Controller;
-use App\Entity\Category;
 
-use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
-use Symfony\Component\Form\FormInterface;
-use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Form\Extension\Core\Type\TextareaType;
+use App\Entity\Category;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
-use Symfony\Component\Validator\Constraints\NotBlank;
-use Symfony\Component\Validator\Constraints\NotNull;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
 
 final class CategoryController extends AbstractController
 {
-        // Quelle entité correspond à quel "kind"
-    private const ENTITIES = [
-       
-        'category'   => Category::class,
-      
-    ];
-     // Symfony fournit l'EntityManager : c'est lui qui écrit dans la base
-    public function __construct(private EntityManagerInterface $em)
-    {
-    }
-    
-
- // ===== Catégories et ingrédients (même logique, seul "kind" change) =====
-
-    #[Route('/category/', name: 'app_category_index')]
-    public function categoryIndex(): Response
-    {
+    #[Route('/category', name: 'app_category_index')]
+    public function index(EntityManagerInterface $em): Response
+    // Le EntityManager est le service qui permet de communiquer avec la base de données.
+    // le Repository est une classe qui permet de rechercher des objets dans la base de données.
+    {    // findAll => On demande au Repository : « Cherche toutes les catégories dans la base de données. »
+        $listCategory = $em->getRepository(Category::class)->findAll();
         return $this->render('category/index.html.twig', [
-            'categories' => $this->em->getRepository(Category::class)->findBy([], ['name' => 'ASC']),
+            //'categories' est le nom de la variable que l'on va utiliser dans le template Twig
+            //'listCategory' est la variable PHP qui contient la liste des catégories recuperer depuis la BD 
+           'categories' => $listCategory, 
         ]);
     }
+//« Seuls les utilisateurs ayant le rôle ROLE_USER peuvent accéder à cette action. »
+    #[IsGranted('ROLE_USER')]
+    #[Route('/category/add', name:'app_category_add')]
+    public function add(EntityManagerInterface $em, Request $request):Response
+    {//On crée un nouvel objet Category, mais il n'est pas encore enregistré dans la base de données.
+      $category = new category();
+    
+      //creation de formulaire d'jout dun categorie 
+      //$this est un objet actuel de la classe AbstractController, qui est la classe parente de CategoryController.
+      $form = $this->createFormBuilder($category)// -> Accéder à une méthode ou propriété d'un objet
+        ->add('nom', TextType::class, ['label' => 'Nom :'])// :: Accéder à un élément appartenant à une classe
+        ->add('description', TextType::class, ['label' => 'Description :'])
+        
+        ->getForm();
+      $form->handleRequest($request);//récupère les informations envoyées par le navigateur et les associe aux champs de ton formulaire.
 
+    // Vérifie si le formulaire a été soumis et si les données sont valides.
+     if($form->isSubmitted()){
+        $em->persist($category);//prepare to save on data base
+        $em->flush();//save on data base
+        $this->addFlash('success',"Catégorie ajoutée avec succées!");
+        return $this->redirectToRoute('app_category_index');
+     }
 
-
-#[Route('/category/new', name: 'app_category_new', defaults: ['kind' => 'category'], methods: ['GET', 'POST'])]
- 
-    public function simpleNew(Request $request, string $kind): Response
+     return $this->render('category/add.html.twig',
+     ["form"=>$form->createView()]
+     );
+    } 
+    #[IsGranted('ROLE_USER')] 
+    #[Route('/category/edit/{id}', name:'app_category_edit')]
+    public function editCategory(EntityManagerInterface $em, Request $request ,int $id):Response
     {
-        $class = self::ENTITIES[$kind];
-        $item = new $class();   // new Category()
-
-        return $this->submit($request, $this->nameForm($item), $item, $kind.'/new.html.twig', 'app_'.$kind.'_index');
-    }
-
-    #[Route('/category/{id}/edit', name: 'app_category_edit', requirements: ['id' => '\d+'], defaults: ['kind' => 'category'])]
-    public function simpleEdit(Request $request, string $kind, int $id): Response
-    {
-        $item = $this->find(self::ENTITIES[$kind], $id);
-
-        return $this->submit($request, $this->nameForm($item), $item, $kind.'/edit.html.twig', 'app_'.$kind.'_index');
-    }
-
-    // ===== Suppression (les trois entités) =====
-
-    #[Route('/category/{id}/delete', name: 'app_category_delete', requirements: ['id' => '\d+'], methods: ['POST'], defaults: ['kind' => 'category'])]
-      public function delete(Request $request, string $kind, int $id): Response
-    {
-        $item = $this->find(self::ENTITIES[$kind], $id);
-
-        if ($this->isCsrfTokenValid('delete'.$id, (string) $request->request->get('_token'))) {
-            try {
-                $this->em->remove($item);
-                $this->em->flush();
-                $this->addFlash('success', 'Suppression effectuée.');
-            } catch (ForeignKeyConstraintViolationException) {
-                // Une catégorie ou un ingrédient encore utilisé par une recette
-                $this->addFlash('danger', 'Suppression impossible : cet élément est utilisé par des recettes.');
-            }
+     $category = $em->getRepository(category::class)->find($id);
+           if (!$category) {
+            throw $this->createNotFoundException('Catégorie introuvable !');
         }
 
-        return $this->redirectToRoute('app_'.$kind.'_index');
-    }
-     // Cherche une ligne par son id, sinon erreur 404
-    private function find(string $class, int $id): object
-    {
-        return $this->em->find($class, $id) ?? throw $this->createNotFoundException();
-    }
-
-    // Règles communes : champ obligatoire (et texte vide plutôt que null)
-    private function rules(): array
-    {
-        return ['empty_data' => '', 'constraints' => [new NotBlank(message: 'Ce champ est obligatoire.')]];
-    }
-
-    // Formulaire à un champ (Category et Ingredient)
-    private function nameForm(object $entity): FormInterface
-    {
-        return $this->createFormBuilder($entity)
-            ->add('name', TextType::class, array_merge(['label' => 'Nom'], $this->rules()))
-            ->getForm();
-    }
-      private function submit(Request $request, FormInterface $form, object $entity, string $template, string $redirect, array $params = []): Response
-    {
-        $form->handleRequest($request);
-
-        if ($form->isSubmitted() && $form->isValid()) {
-            $this->em->persist($entity);   // "suis cet objet" (sans effet s'il vient déjà de la base)
-            $this->em->flush();            // exécute vraiment le INSERT / UPDATE SQL
-            $this->addFlash('success', 'Enregistrement effectué.');
-
-            return $this->redirectToRoute($redirect);
-        }
-
-        return $this->render($template, ['form' => $form] + $params);
-    }
-
-}
-
-
-
+      //creation de formulaire d'jout dun categorie 
+      $form = $this->createFormBuilder($category)
+        ->add('nom', TextType::class, ['label' => 'Nom :'])
+        ->add('description', TextType::class, ['label' => 'Description :'])
+        
+        ->getForm();
+      $form->handleRequest($request);
 
     
-  
-  
+     if($form->isSubmitted()){
+       
+        $em->flush();//save on data base
+        $this->addFlash('success',"Catégorie modifiée avec succées!");
+        return $this->redirectToRoute('app_category_index');
+     }
+
+     return $this->render('category/edit.html.twig',
+     ["form"=>$form->createView()]
+     );}
+
+    #[IsGranted('ROLE_USER')]
+    #[Route('/category/delete/{id}', name:'app_category_delete')]
+    public function deleteCategory(EntityManagerInterface $em, int $id): Response
+    {
+        $category = $em->getRepository(Category::class)->find($id);
+
+        if (!$category) {
+            throw $this->createNotFoundException('Catégorie introuvable !');
+        }
+
+        $em->remove($category);
+        $em->flush();
+
+        $this->addFlash('success', 'Catégorie supprimée avec succès !');
+
+        return $this->redirectToRoute('app_category_index');
+    }
+
+
+     #[Route('/category/{id}', name: 'app_category_show')]
+    public function show(EntityManagerInterface $em, int $id): Response
+    {
+        $category = $em->getRepository(Category::class)->find($id);
+        if (!$category) {
+            throw $this->createNotFoundException('Catégorie non trouvée');
+        }
+        return $this->render('category/show.html.twig', [
+            'category' => $category
+        ]);
+    }
+}

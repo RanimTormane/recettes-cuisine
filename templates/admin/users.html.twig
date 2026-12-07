@@ -1,0 +1,65 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Utilisateurs{% endblock %}
+
+{% block body %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <h1 class="h3 m-0"><i class="bi bi-shield-lock me-2"></i>Espace admin · Utilisateurs</h1>
+        <span class="text-muted">{{ users|length }} compte(s)</span>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th style="width: 70px">id</th>
+                        <th>Email</th>
+                        <th>Rôle</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                        {# 'in' teste si ROLE_ADMIN est dans la liste des rôles #}
+                        {% set isAdmin = 'ROLE_ADMIN' in user.roles %}
+                        <tr>
+                            <td>{{ user.id }}</td>
+                            <td>
+                                {{ user.email }}
+                                {% if user == app.user %}<span class="badge text-bg-light ms-1">vous</span>{% endif %}
+                            </td>
+                            <td>
+                                {% if isAdmin %}
+                                    <span class="badge text-bg-danger">Admin</span>
+                                {% else %}
+                                    <span class="badge text-bg-secondary">User</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                {# On ne peut pas modifier ni supprimer son propre compte #}
+                                {% if user != app.user %}
+                                    <form method="post" action="{{ path('admin_user_role', {id: user.id}) }}" class="d-inline">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('role' ~ user.id) }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                            {% if isAdmin %}
+                                                <i class="bi bi-arrow-down me-1"></i>Passer en user
+                                            {% else %}
+                                                <i class="bi bi-arrow-up me-1"></i>Passer en admin
+                                            {% endif %}
+                                        </button>
+                                    </form>
+                                    {% include '_crud/_delete.html.twig' with {route: 'admin_user_delete', id: user.id} %}
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">Aucun utilisateur.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

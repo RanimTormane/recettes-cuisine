@@ -1,0 +1,59 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ menu.titre }}{% endblock %}
+
+{% block body %}
+<div class="container py-4">
+    <a href="{{ path('app_menu_index') }}" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Tous les menus</a>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mt-3 mb-4">
+        <div>
+            <span class="badge badge-cat">
+    {{ menu.category ? menu.category.nom : 'Sans catégorie' }}
+</span>
+            <h1 class="mt-2 mb-2">{{ menu.titre }}</h1>
+        </div>
+        {% if is_granted('ROLE_USER') %}
+            <div class="d-flex gap-2">
+                <a href="{{ path('app_menu_edit', {id: menu.id}) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Modifier</a>
+                {% include '_crud/_delete.html.twig' with {route: 'app_menu_delete', id: menu.id} %}
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card h-100 overflow-hidden">
+                {% if menu.image %}
+                    <img src="{{ menu.image }}" alt="{{ menu.titre }}" class="card-img-top" style="max-height: 260px; object-fit: cover">
+                {% endif %}
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between"><span>Type</span><strong>{{ menu.category ? menu.category.nom : 'Sans catégorie' }}</strong></li>
+                    <li class="list-group-item d-flex justify-content-between"><span>Calories</span><strong>{{ menu.nbrCalories }} kcal</strong></li>
+                    <li class="list-group-item d-flex justify-content-between"><span>Prix</span><strong>{{ menu.price|number_format(2, ',', ' ') }}</strong></li>
+                </ul>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-bold">Ingrédients ({{ menu.ingredients|length }})</span>
+                    {% if is_granted('ROLE_USER') %}
+                        <a href="{{ path('app_ingredient_add', {menu: menu.id}) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-plus-lg me-1"></i>Ajouter</a>
+                    {% endif %}
+                </div>
+                <ul class="list-group list-group-flush">
+                    {% for ingredient in menu.ingredients %}
+                        <li class="list-group-item d-flex justify-content-between">
+                            <a class="text-reset" href="{{ path('app_ingredient_show', {id: ingredient.id}) }}">{{ ingredient.libelle }} <span class="text-muted">× {{ ingredient.quantite }}</span></a>
+                            <span>{{ ingredient.cout|number_format(2, ',', ' ') }}</span>
+                        </li>
+                    {% else %}
+                        <li class="list-group-item text-muted">Aucun ingrédient pour ce menu.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
