@@ -1,0 +1,59 @@
+security:
+    # 1) Comment hacher (chiffrer à sens unique) les mots de passe.
+    #    'auto' = Symfony choisit le meilleur algorithme disponible (bcrypt / argon2).
+    password_hashers:
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: "auto"
+
+    # 2) Où trouver les utilisateurs : dans la table "user", en cherchant par email.
+    providers:
+        app_user_provider:
+            entity:
+                class: App\Entity\User
+                property: email
+    # Un admin a AUSSI tous les droits d'un user (il peut gérer menus, ingrédients...)
+    role_hierarchy:
+        ROLE_ADMIN: ROLE_USER
+
+    # 3) Les "pare-feu" : ils contrôlent comment on se connecte.
+    firewalls:
+        dev:
+            # Les outils de développement et les fichiers statiques ne sont pas protégés
+            pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
+            security: false
+        main:
+            lazy: true
+            provider: app_user_provider
+
+            # Connexion par formulaire (page /login)
+            form_login:
+                login_path: app_login # la page qui affiche le formulaire
+                check_path: app_login # où le formulaire est envoyé (Symfony vérifie email + mot de passe)
+                username_parameter: email # nom du champ email dans le formulaire
+                password_parameter: password # nom du champ mot de passe
+                enable_csrf: true # protection contre les faux formulaires
+                default_target_path: app_espace # après la connexion : /espace choisit admin ou user
+
+            # Déconnexion (page /logout)
+            logout:
+                path: app_logout
+                target: app_home # où aller après la déconnexion
+
+    # 4) Règles d'accès par adresse (URL), lues de haut en bas (la 1re qui correspond gagne).
+    #    - /admin/... : réservé aux admins (un user reçoit une erreur 403 "accès refusé")
+    #    - /user/...  : il faut être connecté (sinon redirection vers /login)
+    access_control:
+        - { path: ^/login, roles: PUBLIC_ACCESS }
+        - { path: ^/register, roles: PUBLIC_ACCESS }
+        - { path: ^/admin, roles: ROLE_ADMIN }
+        - { path: ^/user, roles: ROLE_USER }
+
+when@test:
+    security:
+        password_hashers:
+            # Password hashers are resource-intensive by design to ensure security.
+            # In tests, it's safe to reduce their cost to improve performance.
+            Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
+                algorithm: auto
+                cost: 4 # Lowest possible value for bcrypt
+                time_cost: 3 # Lowest possible value for argon
+                memory_cost: 10 # Lowest possible value for argon

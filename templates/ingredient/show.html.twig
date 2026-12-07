@@ -8,10 +8,12 @@
 
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mt-3 mb-4">
         <h1 class="m-0">{{ ingredient.libelle }}</h1>
-        <div class="d-flex gap-2">
-            <a href="{{ path('app_ingredient_edit', {id: ingredient.id}) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Modifier</a>
-            {% include '_crud/_delete.html.twig' with {route: 'app_ingredient_delete', id: ingredient.id} %}
-        </div>
+        {% if is_granted('ROLE_USER') %}
+            <div class="d-flex gap-2">
+                <a href="{{ path('app_ingredient_edit', {id: ingredient.id}) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Modifier</a>
+                {% include '_crud/_delete.html.twig' with {route: 'app_ingredient_delete', id: ingredient.id} %}
+            </div>
+        {% endif %}
     </div>
 
     <div class="card" style="max-width: 560px">

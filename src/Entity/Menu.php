@@ -8,7 +8,7 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
-// Projet 5 : un Menu contient plusieurs Ingrédients (relation 1 → *)
+// Un Menu contient plusieurs Ingrédients (relation 1 → *)
 #[ORM\Entity(repositoryClass: MenuRepository::class)]
 class Menu
 {
@@ -20,13 +20,14 @@ class Menu
     #[ORM\Column(length: 150)]
     private ?string $titre = null;
 
-    #[ORM\Column(length: 50)]
-    private ?string $type = null;
+    
 
     #[ORM\Column]
     private ?int $nbrCalories = null;
 
     // Un decimal est manipulé comme une chaîne en PHP (pas d'arrondi flottant)
+    // $string? En PHP, les nombres à virgule (float) font parfois de petites erreurs d'arrondi : 0.1 + 0.2 donne 0.30000000000000004. 
+    // Doctrine garde donc le prix sous forme de texte ("12.50") pour qu'il reste exact.
     #[ORM\Column(type: Types::DECIMAL, precision: 10, scale: 2)]
     private ?string $price = null;
 
@@ -37,8 +38,14 @@ class Menu
     /**
      * @var Collection<int, Ingredient>
      */
+    //mappedBy: 'menu'  Ça veut dire : « pour trouver mes ingrédients, regarde l’étiquette menu collée sur chaque ingrédient ».
     #[ORM\OneToMany(targetEntity: Ingredient::class, mappedBy: 'menu')]
+    //Collection : c'est une sorte de liste qui contient tous les ingrédients du menu.
     private Collection $ingredients;
+
+
+    #[ORM\ManyToOne(inversedBy: 'menus')]
+    private ?Category $category = null;
 
     public function __construct()
     {
@@ -62,17 +69,7 @@ class Menu
         return $this;
     }
 
-    public function getType(): ?string
-    {
-        return $this->type;
-    }
-
-    public function setType(string $type): static
-    {
-        $this->type = $type;
-
-        return $this;
-    }
+  
 
     public function getNbrCalories(): ?int
     {
@@ -138,5 +135,17 @@ class Menu
     public function __toString(): string
     {
         return $this->titre ?? '';
+    }
+
+    public function getCategory(): ?Category
+    {
+        return $this->category;
+    }
+
+    public function setCategory(?Category $category): static
+    {
+        $this->category = $category;
+
+        return $this;
     }
 }

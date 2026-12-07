@@ -3,151 +3,169 @@
 namespace App\Controller;
 
 use App\Entity\Menu;
+use App\Entity\Category;
 use App\Repository\MenuRepository;
-use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
-use Symfony\Component\Form\Extension\Core\Type\UrlType;
-use Symfony\Component\Form\FormInterface;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Validator\Constraints\NotBlank;
-use Symfony\Component\Validator\Constraints\NotNull;
-use Symfony\Component\Validator\Constraints\PositiveOrZero;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 // Projet 5 : actions demandées pour Menu → addM, editAll, delete
-class MenuController extends AbstractController
+final class MenuController extends AbstractController
 {
-    // Valeurs proposées pour le champ "type"
-    public const TYPES = ['Entrée', 'Plat', 'Dessert', 'Boisson'];
+    // Les types de menu proposés dans le formulaire et dans le filtre
+    
 
-    // Symfony fournit l'EntityManager : c'est lui qui écrit dans la base
-    public function __construct(private EntityManagerInterface $em)
-    {
-    }
-
-    // Liste des menus, avec recherche par titre et filtre par type
+    // /menu => liste des menus
+    //   /menu/?q=cous     => seulement les menus dont le titre contient "cous"
+    //   /menu/?category=4 => seulement une catégorie (utilisé par la recherche de la page d'accueil)
     #[Route('/menu/', name: 'app_menu_index')]
     public function index(Request $request, MenuRepository $menuRepository): Response
     {
-        $q = trim((string) $request->query->get('q', ''));
-        $type = (string) $request->query->get('type', '');
+        // 1) On lit ce que l'utilisateur a tapé (le champ name="q" du formulaire)
+        $motCle = trim((string) $request->query->get('q'));
+
+        // 2) On lit la catégorie si elle est dans l'adresse (sinon null)
+        $idCategory = $request->query->getInt('category') ?: null;
+
+        // 3) Le repository fait la recherche dans la base (voir MenuRepository::rechercher)
+        $listMenus = $menuRepository->rechercher($motCle, $idCategory);
 
         return $this->render('menu/index.html.twig', [
-            'menus' => $menuRepository->search($q, $type),
-            'types' => self::TYPES,
-            'q' => $q,
-            'type' => $type,
+            'menus' => $listMenus,
+            'q' => $motCle,   // pour réafficher le mot dans le champ après la recherche
         ]);
     }
 
     // Ajouter un menu
-    #[Route('/menu/add', name: 'app_menu_add', methods: ['GET', 'POST'])]
-    public function addM(Request $request): Response
+    #[IsGranted('ROLE_USER')]   // il faut être connecté
+    #[Route('/menu/add', name: 'app_menu_add')]
+    public function addM(Request $request, EntityManagerInterface $em): Response
     {
         $menu = new Menu();
-
-        return $this->submit($request, $this->menuForm($menu), $menu, 'menu/new.html.twig');
-    }
-
-    // Afficher un menu et ses ingrédients
-    #[Route('/menu/{id}', name: 'app_menu_show', requirements: ['id' => '\d+'])]
-    public function show(int $id): Response
-    {
-        return $this->render('menu/show.html.twig', ['menu' => $this->find($id)]);
-    }
-
-    // Modifier tous les champs d'un menu
-    #[Route('/menu/{id}/edit', name: 'app_menu_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function editAll(Request $request, int $id): Response
-    {
-        $menu = $this->find($id);
-
-        return $this->submit($request, $this->menuForm($menu), $menu, 'menu/edit.html.twig', ['menu' => $menu]);
-    }
-
-    // Supprimer un menu (POST + jeton CSRF)
-    #[Route('/menu/{id}/delete', name: 'app_menu_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function delete(Request $request, int $id): Response
-    {
-        $menu = $this->find($id);
-
-        if ($this->isCsrfTokenValid('delete'.$id, (string) $request->request->get('_token'))) {
-            try {
-                $this->em->remove($menu);
-                $this->em->flush();
-                $this->addFlash('success', 'Menu supprimé.');
-            } catch (ForeignKeyConstraintViolationException) {
-                // Le menu contient encore des ingrédients
-                $this->addFlash('danger', 'Suppression impossible : ce menu contient encore des ingrédients.');
-            }
+        
+    $idCategory = $request->query->get('category');
+     if ($idCategory) {
+            $menu->setCategory($em->getRepository(Category::class)->find($idCategory));
         }
+        // création du formulaire
+        $form = $this->createFormBuilder($menu)
+            ->add('titre', TextType::class, ['label' => 'Titre :'])
 
-        return $this->redirectToRoute('app_menu_index');
-    }
-
-    // ===== Outils =====
-
-    // Cherche un menu par son id, sinon erreur 404
-    private function find(int $id): Menu
-    {
-        return $this->em->find(Menu::class, $id) ?? throw $this->createNotFoundException('Menu introuvable.');
-    }
-
-    // Formulaire de menu : les champs correspondent aux propriétés de l'entité Menu
-    private function menuForm(Menu $menu): FormInterface
-    {
-        return $this->createFormBuilder($menu)
-            ->add('titre', TextType::class, [
-                'label' => 'Titre',
-                'empty_data' => '',
-                'constraints' => [new NotBlank(message: 'Le titre est obligatoire.')],
-            ])
-            ->add('type', ChoiceType::class, [
-                'label' => 'Type',
-                'choices' => array_combine(self::TYPES, self::TYPES),
-                'placeholder' => 'Choisir un type',
-                'constraints' => [new NotBlank(message: 'Choisissez un type.')],
-            ])
-            ->add('nbrCalories', IntegerType::class, [
-                'label' => 'Nombre de calories',
-                'constraints' => [new NotNull(message: 'Indiquez le nombre de calories.'), new PositiveOrZero()],
-            ])
-            ->add('price', NumberType::class, [
-                'label' => 'Prix',
-                'input' => 'string',   // decimal → chaîne
-                'scale' => 2,
-                'html5' => true,
-                'attr' => ['step' => '0.01', 'min' => 0],
-                'constraints' => [new NotBlank(message: 'Indiquez le prix.'), new PositiveOrZero()],
-            ])
-            ->add('image', UrlType::class, [
-                'label' => "Image (lien vers l'image)",
-                'required' => false,
-                'default_protocol' => 'https',
-                'attr' => ['placeholder' => 'https://...'],
-            ])
+         ->add('category', EntityType::class, [
+            'class' => Category::class,
+            'choice_label' => 'nom',
+            'placeholder' => 'Choisir une catégorie',
+            'label' => 'Catégorie :'
+        ])
+            ->add('nbrCalories', IntegerType::class, ['label' => 'Nombre de calories :'])
+            ->add('price', NumberType::class, ['label' => 'Prix :', 'input' => 'string', 'scale' => 2])
+            ->add('image', TextType::class, ['label' => "Lien de l'image :", 'required' => false])
             ->getForm();
-    }
 
-    // Traite le formulaire : si valide, INSERT (ou UPDATE) dans la base, puis redirection
-    private function submit(Request $request, FormInterface $form, Menu $menu, string $template, array $params = []): Response
-    {
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $this->em->persist($menu);   // "suis cet objet" (sans effet s'il vient déjà de la base)
-            $this->em->flush();          // exécute vraiment le INSERT / UPDATE SQL
-            $this->addFlash('success', 'Menu enregistré.');
+            //em : entity manager
+            $em->persist($menu);
+            $em->flush();   // save to database
+            $this->addFlash('success', 'Menu ajouté avec succès !');
 
             return $this->redirectToRoute('app_menu_index');
         }
 
-        return $this->render($template, ['form' => $form] + $params);
+        return $this->render('menu/new.html.twig', [
+            'form' => $form->createView(),
+        ]);
+    }
+
+    // /menu/3 => détail du menu numéro 3 et ses ingrédients
+    // Le paramètre requirements : l'id doit être un nombre entier (regex \d+)
+    // \d veut dire un chiffre (0 à 9) ;
+    // + veut dire un ou plusieurs.
+    #[Route('/menu/{id}', name: 'app_menu_show', requirements: ['id' => '\d+'])]
+    public function show(int $id, EntityManagerInterface $em): Response
+    {
+        $menu = $em->getRepository(Menu::class)->find($id);
+
+        if (!$menu) {
+            throw $this->createNotFoundException('Menu introuvable !');
+        }
+
+        return $this->render('menu/show.html.twig', [
+            'menu' => $menu,
+        ]);
+    }
+
+    // Modifier tous les champs d'un menu
+    //formulaire on doit utiliser post (api post ) pour modifier les données
+    #[IsGranted('ROLE_USER')]   // il faut être connecté
+    #[Route('/menu/{id}/edit', name: 'app_menu_edit', requirements: ['id' => '\d+'])]
+    public function editAll(int $id, Request $request, EntityManagerInterface $em): Response
+    {
+        // on récupère le menu à modifier
+        $menu = $em->getRepository(Menu::class)->find($id);
+
+        if (!$menu) {
+            throw $this->createNotFoundException('Menu introuvable !');
+        }
+
+        // même formulaire que pour l'ajout, mais rempli avec les données du menu
+        $form = $this->createFormBuilder($menu)
+            ->add('titre', TextType::class, ['label' => 'Titre :'])
+            ->add('category', EntityType::class, [
+            'class' => Category::class,
+            'choice_label' => 'nom',
+            'placeholder' => 'Choisir une catégorie',
+            'label' => 'Catégorie :'
+        ])
+            ->add('nbrCalories', IntegerType::class, ['label' => 'Nombre de calories :'])
+            ->add('price', NumberType::class, ['label' => 'Prix :', 'input' => 'string', 'scale' => 2])
+            ->add('image', TextType::class, ['label' => "Lien de l'image :", 'required' => false])
+            ->getForm();
+
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            // pas besoin de persist() : le menu vient déjà de la base
+            $em->flush();
+            $this->addFlash('success', 'Menu modifié avec succès !');
+
+            return $this->redirectToRoute('app_menu_index');
+        }
+
+        return $this->render('menu/edit.html.twig', [
+            'form' => $form->createView(),
+            'menu' => $menu,
+        ]);
+    }
+
+    // Supprimer un menu
+    #[IsGranted('ROLE_USER')]   // il faut être connecté
+    #[Route('/menu/{id}/delete', name: 'app_menu_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function delete(int $id, Request $request, EntityManagerInterface $em): Response
+    {
+        $menu = $em->getRepository(Menu::class)->find($id);
+
+        // jeton de sécurité envoyé par le bouton "Supprimer"
+        if ($menu && $this->isCsrfTokenValid('delete'.$id, $request->request->get('_token'))) {
+            // un menu qui contient encore des ingrédients ne peut pas être supprimé
+            if (count($menu->getIngredients()) > 0) {
+                $this->addFlash('danger', 'Suppression impossible : ce menu contient encore des ingrédients.');
+            } else {
+                $em->remove($menu);
+                $em->flush();
+                $this->addFlash('success', 'Menu supprimé avec succès !');
+            }
+        }
+
+        return $this->redirectToRoute('app_menu_index');
     }
 }

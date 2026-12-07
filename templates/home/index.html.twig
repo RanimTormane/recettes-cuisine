@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 
 {% block title %}Accueil{% endblock %}
-
+{#Tout ce qui est entre ces deux lignes remplace le bloc body de base.html.twig. C'est le contenu propre à cette page.#}
 {% block body %}
 
     {# ===== Bandeau de recherche (recherche par nom et par catégorie) ===== #}
@@ -11,34 +11,25 @@
 
                 {# Colonne de gauche : texte + recherche #}
                 <div class="col-lg-7">
+                    
                     <h1 class="mb-3">Qu’est-ce qu’on cuisine aujourd’hui ?</h1>
-                    <p class="lead mb-4">Cherchez un menu par son titre ou par son type.</p>
+                    <p class="lead mb-4">Choisissez un type de menu : entrée, plat, dessert ou boisson.</p>
+                    {# Formulaire de recherche #}
+                    {# action="{{ path('app_menu_index') }}" : le formulaire est envoyé à la liste des menus (/menu/). path() fabrique l'adresse à partir du nom de la route.
+                      method="get" : le choix est envoyé dans l'adresse. Si on choisit « Plat », le navigateur ouvre /menu/?type=Plat. C'est ensuite MenuController::index() qui lit ce type et fait findBy(['type' => $type]). #}
+                 <form class="hero-search" method="get" action="{{ path('app_menu_index') }}">
 
-                 <form class="hero-search" method="get"
-      action="{{ path('app_menu_index') }}">
-
-    <label class="visually-hidden" for="q">
-        Titre du menu
+    <label class="visually-hidden" for="category">
+        Category
     </label>
 
-    <input
-        id="q"
-        name="q"
-        type="search"
-        class="form-control"
-        placeholder="Que souhaitez-vous cuisiner ?"
-    >
-
-    <label class="visually-hidden" for="type">
-        Type
-    </label>
-
-    <select id="type" name="type" class="form-select">
-        <option value="">Tous les types</option>
-
-        {% for t in types %}
-            <option value="{{ t }}">{{ t }}</option>
-        {% endfor %}
+    <select id="category" name="category" class="form-select">
+        <option value="">Toutes les catégories</option>
+            {% for c in categories %}
+                <option value="{{ c.id }}">
+                {{ c.nom }}
+                </option>
+            {% endfor %}
     </select>
 
     <button class="btn btn-brand px-4" type="submit">
@@ -73,6 +64,13 @@
                     <i class="bi bi-basket"></i>
                     <h2 class="h5">Ingrédients</h2>
                     <p class="mb-0">Gérez les ingrédients de chaque menu.</p>
+                </a>
+            </div>
+            <div class="col-md-6">
+                <a class="entry-link" href="{{ path('app_category_index') }}">
+                    <i class="bi bi-list"></i>
+                    <h2 class="h5">Catégories</h2>
+                    <p class="mb-0">Gérez les catégories de vos menus.</p>
                 </a>
             </div>
         </div>

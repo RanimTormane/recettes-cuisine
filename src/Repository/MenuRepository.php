@@ -17,21 +17,30 @@ class MenuRepository extends ServiceEntityRepository
     }
 
     /**
-     * Recherche par titre et filtre par type (les deux sont facultatifs)
+     * Recherche des menus par mot-clé dans le titre et/ou par catégorie.
+     * Les deux filtres sont facultatifs : s'ils sont vides, on renvoie tous les menus.
      *
      * @return Menu[]
      */
-    public function search(string $q = '', string $type = ''): array
+    public function rechercher(?string $motCle, ?int $categoryId): array
     {
-        $qb = $this->createQueryBuilder('m')->orderBy('m.id', 'DESC');
+        // 'm' est un surnom (alias) pour l'entité Menu, comme "SELECT m FROM Menu m"
+        $qb = $this->createQueryBuilder('m')
+            ->orderBy('m.titre', 'ASC');
 
-        if ($q !== '') {
-            $qb->andWhere('m.titre LIKE :q')->setParameter('q', '%'.$q.'%');
-        }
-        if ($type !== '') {
-            $qb->andWhere('m.type = :type')->setParameter('type', $type);
+        // Filtre 1 : le titre CONTIENT le mot tapé
+        if ($motCle) {
+            $qb->andWhere('m.titre LIKE :mot')
+               ->setParameter('mot', '%' . $motCle . '%');   // % = "n'importe quels caractères"
         }
 
+        // Filtre 2 : le menu appartient à la catégorie choisie
+        if ($categoryId) {
+            $qb->andWhere('m.category = :cat')
+               ->setParameter('cat', $categoryId);
+        }
+
+        // On transforme en vraie requête SQL, on l'exécute, et on récupère un tableau de Menu
         return $qb->getQuery()->getResult();
     }
 }

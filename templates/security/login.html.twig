@@ -1,0 +1,57 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Connexion{% endblock %}
+
+{% block body %}
+<div class="form-page py-5">
+    <div class="container">
+        <div class="modern-form-card">
+
+            <div class="form-header">
+                <div class="form-icon">
+                    <i class="bi bi-person-lock"></i>
+                </div>
+                <div>
+                    <span class="form-subtitle">RECETTA</span>
+                    <h1>Connexion</h1>
+                    <p>Connectez-vous pour ajouter, modifier ou supprimer des menus et des ingrédients.</p>
+                </div>
+            </div>
+
+            <div class="form-content">
+                {# Message si l'email ou le mot de passe est faux #}
+                {% if error %}
+                    <div class="alert alert-danger">Email ou mot de passe incorrect.</div>
+                {% endif %}
+
+                {# Le formulaire est envoyé à /login, et c'est Symfony qui vérifie (form_login) #}
+                <form method="post" action="{{ path('app_login') }}" class="modern-form">
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" id="email" name="email" value="{{ last_username }}" class="form-control" autocomplete="email" required autofocus>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Mot de passe</label>
+                        <input type="password" id="password" name="password" class="form-control" autocomplete="current-password" required>
+                    </div>
+
+                    {# Jeton anti-faux-formulaire (CSRF), vérifié par Symfony #}
+                    {# csrf_token est pour la plus protection des données comme motde passe #}
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-save">
+                            <i class="bi bi-box-arrow-in-right me-2"></i>Se connecter
+                        </button>
+                        <a href="{{ path('app_register') }}" class="btn btn-cancel">
+                            <i class="bi bi-person-plus me-2"></i>Créer un compte
+                        </a>
+                    </div>
+                </form>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}
